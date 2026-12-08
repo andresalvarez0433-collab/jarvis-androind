@@ -235,7 +235,7 @@ private fun JarvisHome(
             Spacer(Modifier.height(16.dp))
             Box(Modifier.size(168.dp).background(Brush.radialGradient(listOf(Color(0xFF1C7899), Color(0xFF0C344C), Color.Transparent)), CircleShape)
                 .border(1.dp, Color(0x6655DFFF), CircleShape), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(112.dp).background(Brush.radialGradient(listOf(Color(0xFFB9F7FF), Color(0xFF168BB2), Color(0xFF06233A)), CircleShape), CircleShape),
+                Box(Modifier.size(112.dp).background(Brush.radialGradient(listOf(Color(0xFFB9F7FF), Color(0xFF168BB2), Color(0xFF06233A))), CircleShape),
                     contentAlignment = Alignment.Center) {
                     Text("J", color = Color.White, fontSize = 58.sp, fontWeight = FontWeight.Light)
                 }
