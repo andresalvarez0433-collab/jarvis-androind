@@ -41,7 +41,7 @@ jobs:
           LIVEKIT_SANDBOX_ID: p_39zu5qgqmui
         run: |
           mkdir -p assets
-          printf 'LIVEKIT_SANDBOX_ID=%s\n' "$LIVEKIT_SANDBOX_ID" > assets/.env
+          printf 'LIVEKIT_SANDBOX_ID=%s\nLIVEKIT_AGENT_NAME=my-agent\n' "$LIVEKIT_SANDBOX_ID" > assets/.env
 
       - name: Install Flutter packages
         working-directory: upstream/agent-starter-flutter
