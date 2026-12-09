@@ -1,0 +1,60 @@
+name: Build JARVIS Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - jarvis-flutter-livekit
+    paths:
+      - ".github/workflows/build-jarvis-flutter.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout project workspace
+        uses: actions/checkout@v4
+
+      - name: Checkout upstream Flutter client
+        uses: actions/checkout@v4
+        with:
+          repository: ruxakK/jarvis-voice-butler
+          ref: main
+          path: upstream
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Configure LiveKit sandbox client
+        working-directory: upstream/agent-starter-flutter
+        env:
+          LIVEKIT_SANDBOX_ID: ${{ secrets.LIVEKIT_SANDBOX_ID }}
+        run: |
+          mkdir -p assets
+          if [ -z "$LIVEKIT_SANDBOX_ID" ]; then
+            echo "LIVEKIT_SANDBOX_ID secret is not configured. Add it in repository Actions secrets."
+            exit 1
+          fi
+          printf 'LIVEKIT_SANDBOX_ID=%s\n' "$LIVEKIT_SANDBOX_ID" > assets/.env
+
+      - name: Install Flutter packages
+        working-directory: upstream/agent-starter-flutter
+        run: flutter pub get
+
+      - name: Build release APK
+        working-directory: upstream/agent-starter-flutter
+        run: flutter build apk --release
+
+      - name: Publish APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-LiveKit-Android
+          path: upstream/agent-starter-flutter/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
