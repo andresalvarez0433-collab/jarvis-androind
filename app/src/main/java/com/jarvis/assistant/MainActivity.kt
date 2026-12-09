@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var recognizer: SpeechRecognizer? = null
     private var readyTts = false
+    private var fridayMode = false
     private var permissionGranted = false
     private var continuous = false
     private var resultCallback: ((String) -> Unit)? = null
