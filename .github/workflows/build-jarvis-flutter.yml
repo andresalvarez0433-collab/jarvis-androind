@@ -32,13 +32,9 @@ jobs:
       - name: Configure LiveKit sandbox client
         working-directory: upstream/agent-starter-flutter
         env:
-          LIVEKIT_SANDBOX_ID: ${{ secrets.LIVEKIT_SANDBOX_ID }}
+          LIVEKIT_SANDBOX_ID: p_39zu5qgqmui
         run: |
           mkdir -p assets
-          if [ -z "$LIVEKIT_SANDBOX_ID" ]; then
-            echo "LIVEKIT_SANDBOX_ID secret is not configured. Add it in repository Actions secrets."
-            exit 1
-          fi
           printf 'LIVEKIT_SANDBOX_ID=%s\n' "$LIVEKIT_SANDBOX_ID" > assets/.env
 
       - name: Install Flutter packages
