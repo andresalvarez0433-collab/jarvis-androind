@@ -1,4 +1,4 @@
-name: Build JARVIS APK
+name: Build JARVIS Flutter APK
 
 on:
   push:
@@ -12,32 +12,68 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout JARVIS project
         uses: actions/checkout@v4
-      - name: Set up JDK 17
+        with:
+          path: project
+
+      - name: Checkout reference Flutter client
+        uses: actions/checkout@v4
+        with:
+          repository: ruxakK/jarvis-voice-butler
+          ref: main
+          path: reference
+          # The Flutter starter is MIT-licensed; preserve its LICENSE in the APK source.
+      
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
-          gradle-version: "8.9"
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+          channel: stable
+          cache: true
+          cache-dependency-path: reference/agent-starter-flutter/pubspec.lock
+
+      - name: Configure Android app label
+        working-directory: reference/agent-starter-flutter
+        run: |
+          sed -i 's/android:label="Voice Assistant"/android:label="JARVIS"/' android/app/src/main/AndroidManifest.xml
+
+      - name: Resolve Flutter dependencies
+        working-directory: reference/agent-starter-flutter
+        run: flutter pub get
+
+      - name: Analyze Dart source
+        working-directory: reference/agent-starter-flutter
+        run: flutter analyze --no-pub
+
+      - name: Run Flutter tests
+        working-directory: reference/agent-starter-flutter
+        run: flutter test --no-pub
+
+      - name: Build Android APK
+        working-directory: reference/agent-starter-flutter
+        run: flutter build apk --release
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: JARVIS-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: JARVIS-reference-flutter-apk
+          path: reference/agent-starter-flutter/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
       - name: Publish direct APK download
         env:
           GH_TOKEN: ${{ github.token }}
+        working-directory: project
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk JARVIS.apk
-          TAG="jarvis-build-${GITHUB_RUN_NUMBER}"
+          cp ../reference/agent-starter-flutter/build/app/outputs/flutter-apk/app-release.apk JARVIS.apk
+          TAG="jarvis-flutter-build-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" JARVIS.apk \
-            --title "JARVIS Android ${GITHUB_RUN_NUMBER}" \
-            --notes "Compilación automática de JARVIS para Android."
+            --title "JARVIS Flutter Android ${GITHUB_RUN_NUMBER}" \
+            --notes "APK compilada desde el cliente Flutter de referencia. Requiere configurar un agente LiveKit propio para las funciones personalizadas del repositorio."
