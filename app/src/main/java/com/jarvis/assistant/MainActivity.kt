@@ -32,6 +32,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Date
 import java.util.Locale
 
@@ -68,7 +71,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     else startRecognition()
                 },
                 onStop = { stopRecognition() },
-                onCommand = { command -> executeCommand(command) },
+                onCommand = { command, reply -> executeCommand(command, reply) },
                 onSpeak = { speak(it) }
             )
         }
@@ -139,7 +142,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         statusCallback?.invoke("Sistema en espera")
     }
 
-    private fun executeCommand(raw: String) {
+    private fun executeCommand(raw: String, onAiReply: (String) -> Unit) {
         val q = raw.lowercase(Locale.ROOT).trim()
         when {
             q.contains("hora") -> speak("Son las " + SimpleDateFormat("h:mm a", Locale("es", "CO")).format(Date()))
@@ -175,16 +178,46 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 }
                 openIntent(send, "WhatsApp")
             }
-            q.startsWith("busca ") || q.startsWith("buscar ") || q.startsWith("qué es ") || q.startsWith("quién es ") || q.startsWith("cuánto ") -> {
+            q.startsWith("busca ") || q.startsWith("buscar ") -> {
                 val query = raw.replaceFirst(Regex("^(busca|buscar)\\s+", RegexOption.IGNORE_CASE), "")
                 speak("Voy a buscarlo en Internet.")
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query))))
             }
             q.contains("hola jarvis") || q == "hola" -> speak("A su servicio. ¿En qué puedo ayudarle?")
-            else -> {
-                speak("Todavía no tengo conectado el motor de inteligencia artificial. Puedo ejecutar comandos del teléfono y abrir una búsqueda web.")
-            }
+            else -> askGemini(raw, onAiReply)
         }
+    }
+
+    private fun askGemini(message: String, onReply: (String) -> Unit) {
+        Thread {
+            var connection: HttpURLConnection? = null
+            val answer = try {
+                connection = (URL("https://jarvisia.andresalvarez0433.workers.dev").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20000
+                    readTimeout = 60000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("User-Agent", "JARVIS-Android/2.2")
+                }
+                val payload = JSONObject().put("message", message)
+                connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val responseCode = connection.responseCode
+                val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
+                val responseText = stream.bufferedReader().use { it.readText() }
+                val json = JSONObject(responseText)
+                if (responseCode in 200..299) {
+                    json.optString("reply").ifBlank { "Gemini no devolvió una respuesta." }
+                } else {
+                    "No pude conectar con Gemini: " + json.optString("error", "Error HTTP " + responseCode)
+                }
+            } catch (e: Exception) {
+                "No pude conectar con el servidor de JARVIS. Comprueba tu conexión a Internet e inténtalo de nuevo."
+            } finally {
+                connection?.disconnect()
+            }
+            runOnUiThread { onReply(answer) }
+        }.start()
     }
 
     private fun launchPackage(pkg: String, label: String) {
@@ -210,7 +243,7 @@ private data class ChatLine(val text: String, val fromUser: Boolean)
 private fun JarvisHome(
     onListen: ((String) -> Unit, (String) -> Unit) -> Unit,
     onStop: () -> Unit,
-    onCommand: (String) -> Unit,
+    onCommand: (String, (String) -> Unit) -> Unit,
     onSpeak: (String) -> Unit
 ) {
     var status by remember { mutableStateOf("SISTEMA EN ESPERA") }
@@ -246,7 +279,7 @@ private fun JarvisHome(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatusCard("VOZ", "Británica*", Modifier.weight(1f))
                 StatusCard("MODO", if (listening) "Escuchando" else "En espera", Modifier.weight(1f))
-                StatusCard("IA", "Por conectar", Modifier.weight(1f))
+                StatusCard("IA", "Gemini", Modifier.weight(1f))
             }
             Spacer(Modifier.height(14.dp))
             Surface(Modifier.weight(1f).fillMaxWidth(), color = Color(0xAA091725), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x3355DFFF))) {
@@ -268,8 +301,11 @@ private fun JarvisHome(
                 Button(onClick = {
                     val text = input.trim()
                     if (text.isNotEmpty()) {
-                        chat.add(ChatLine(text, true)); onCommand(text)
-                        chat.add(ChatLine("Comando procesado. Para respuestas inteligentes completas falta conectar el servicio de IA.", false))
+                        chat.add(ChatLine(text, true))
+                        onCommand(text) { answer ->
+                            chat.add(ChatLine(answer, false))
+                            onSpeak(answer)
+                        }
                         input = ""
                     }
                 }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("ENVIAR") }
@@ -284,8 +320,10 @@ private fun JarvisHome(
                         onListen(
                             { words ->
                                 chat.add(ChatLine(words, true))
-                                onCommand(words)
-                                chat.add(ChatLine("He recibido tu solicitud. Si requiere conocimiento general o información actual, la conexión de IA aún debe configurarse.", false))
+                                onCommand(words) { answer ->
+                                    chat.add(ChatLine(answer, false))
+                                    onSpeak(answer)
+                                }
                             },
                             { newStatus -> status = newStatus.uppercase(Locale.ROOT) }
                         )
