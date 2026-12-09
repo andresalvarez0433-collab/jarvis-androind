@@ -11,6 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      JARVIS_KEYSTORE_PASSWORD: jarvis-temporary-build-key
+      JARVIS_KEY_PASSWORD: jarvis-temporary-build-key
     steps:
       - name: Checkout JARVIS Android project
         uses: actions/checkout@v4
@@ -31,26 +34,40 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Create signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore release-keystore.jks \
+            -storepass "$JARVIS_KEYSTORE_PASSWORD" \
+            -alias jarvis \
+            -keypass "$JARVIS_KEY_PASSWORD" \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=JARVIS, OU=Android, O=JARVIS, L=Unknown, S=Unknown, C=CO"
+
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
 
-      - name: Build release APK
+      - name: Build signed release APK
         run: gradle --no-daemon --stacktrace assembleRelease
 
-      - name: Upload APK artifact
+      - name: Verify APK signature
+        run: |
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: JARVIS-Android-APK
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish APK release
+      - name: Publish signed APK release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release-unsigned.apk JARVIS.apk
+          cp app/build/outputs/apk/release/app-release.apk JARVIS.apk
           TAG="jarvis-android-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" JARVIS.apk \
             --title "JARVIS Android ${GITHUB_RUN_NUMBER}" \
-            --notes "APK Android generada desde el proyecto nativo JARVIS. Algunas funciones de IA dependen del servicio Gemini configurado en el proyecto."
+            --notes "APK Android firmada para instalación. La firma de esta compilación es temporal."
