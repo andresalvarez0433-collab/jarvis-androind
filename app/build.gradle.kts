@@ -8,12 +8,27 @@ android {
     namespace = "com.jarvis.assistant"
     compileSdk = 35
 
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("release-keystore.jks")
+            storePassword = System.getenv("JARVIS_KEYSTORE_PASSWORD")
+            keyAlias = "jarvis"
+            keyPassword = System.getenv("JARVIS_KEY_PASSWORD")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.jarvis.assistant"
         minSdk = 26
         targetSdk = 35
         versionCode = 4
         versionName = "3.0"
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     compileOptions {
@@ -30,8 +45,6 @@ android {
     }
 }
 
-// Force Java compilation to use the same bytecode level as Kotlin.
-// This also protects the build from Android Gradle Plugin defaults.
 tasks.withType<JavaCompile>().configureEach {
     sourceCompatibility = "17"
     targetCompatibility = "17"
