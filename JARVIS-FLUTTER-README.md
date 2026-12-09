@@ -26,3 +26,6 @@ The upstream Python agent requires server-side `LIVEKIT_URL`, `LIVEKIT_API_KEY`,
 - This workflow builds the upstream Flutter client; it does not by itself deploy the Python agent.
 - A successful APK build does not prove that voice sessions work until the backend agent and LiveKit token/session configuration are active.
 - Always-on wake-word operation while the phone is locked is not provided by this starter and is subject to Android background microphone restrictions.
+
+
+Build environment note: CI pins Java 17 to match the Android Gradle wrapper used by the upstream Flutter starter.
