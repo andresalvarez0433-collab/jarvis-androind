@@ -78,7 +78,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 onStop = { stopRecognition() },
                 onCommand = { command, reply -> executeCommand(command, reply) },
                 onSpeak = { speak(it) },
-                onVoiceSettings = { openVoiceSettings() }
+                onVoiceSettings = { openVoiceSettings() },
+                onPersonality = { friday ->
+                    fridayMode = friday
+                    tts?.setSpeechRate(if (friday) 0.98f else 0.88f)
+                    tts?.setPitch(if (friday) 1.02f else 0.82f)
+                }
             )
         }
     }
@@ -262,7 +267,8 @@ private fun JarvisHome(
     onStop: () -> Unit,
     onCommand: (String, (String) -> Unit) -> Unit,
     onSpeak: (String) -> Unit,
-    onVoiceSettings: () -> Unit
+    onVoiceSettings: () -> Unit,
+    onPersonality: (Boolean) -> Unit
 ) {
     var status by remember { mutableStateOf("SISTEMA EN ESPERA") }
     var listening by remember { mutableStateOf(false) }
@@ -321,6 +327,7 @@ private fun JarvisHome(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
                     friday = !friday
+                    onPersonality(friday)
                     onSpeak(if (friday) "FRIDAY activada. ¿En qué puedo ayudarle?" else "JARVIS activado. A su servicio.")
                 }, modifier = Modifier.weight(1f), border = androidx.compose.foundation.BorderStroke(1.dp, Cyan)) {
                     Text(if (friday) "MODO FRIDAY" else "MODO JARVIS", color = Cyan, fontSize = 11.sp)
