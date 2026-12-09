@@ -14,6 +14,11 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -72,7 +77,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 },
                 onStop = { stopRecognition() },
                 onCommand = { command, reply -> executeCommand(command, reply) },
-                onSpeak = { speak(it) }
+                onSpeak = { speak(it) },
+                onVoiceSettings = { openVoiceSettings() }
             )
         }
     }
@@ -80,17 +86,28 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         readyTts = status == TextToSpeech.SUCCESS
         if (readyTts) {
-            val result = tts?.setLanguage(Locale.UK)
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts?.setLanguage(Locale("es", "CO"))
+            val engine = tts
+            val british = engine?.voices.orEmpty().filter { it.locale.language == "en" && it.locale.country.equals("GB", true) }
+            val preferred = british.sortedByDescending { voice ->
+                val n = voice.name.lowercase(Locale.ROOT)
+                if (listOf("male", "daniel", "george", "james", "oliver", "arthur").any { n.contains(it) }) 3 else 1
+            }.firstOrNull()
+            if (preferred != null) engine?.voice = preferred else {
+                val result = engine?.setLanguage(Locale.UK)
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) engine?.setLanguage(Locale("es", "CO"))
             }
-            tts?.setSpeechRate(0.90f)
-            tts?.setPitch(0.88f)
+            engine?.setSpeechRate(0.88f)
+            engine?.setPitch(0.82f)
         }
     }
 
     private fun speak(text: String) {
         if (readyTts) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis_reply")
+    }
+
+    private fun openVoiceSettings() {
+        try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+        catch (_: Exception) { startActivity(Intent(android.provider.Settings.ACTION_SETTINGS)) }
     }
 
     private fun startRecognition() {
@@ -212,7 +229,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     "No pude conectar con Gemini: " + json.optString("error", "Error HTTP " + responseCode)
                 }
             } catch (e: Exception) {
-                "No pude conectar con el servidor de JARVIS. Comprueba tu conexión a Internet e inténtalo de nuevo."
+                "Error de conexión ( ${e.javaClass.simpleName} ): ${e.message ?: "sin detalles"}. Comprueba Internet e inténtalo de nuevo."
             } finally {
                 connection?.disconnect()
             }
@@ -244,11 +261,15 @@ private fun JarvisHome(
     onListen: ((String) -> Unit, (String) -> Unit) -> Unit,
     onStop: () -> Unit,
     onCommand: (String, (String) -> Unit) -> Unit,
-    onSpeak: (String) -> Unit
+    onSpeak: (String) -> Unit,
+    onVoiceSettings: () -> Unit
 ) {
     var status by remember { mutableStateOf("SISTEMA EN ESPERA") }
     var listening by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
+    var friday by remember { mutableStateOf(false) }
+    val pulse = rememberInfiniteTransition(label = "corePulse")
+    val haloScale by pulse.animateFloat(initialValue = 0.94f, targetValue = 1.07f, animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Reverse), label = "halo")
     val chat = remember { mutableStateListOf(ChatLine("A su servicio. ¿En qué puedo ayudarle?", false)) }
     val background = Brush.verticalGradient(listOf(Color(0xFF071827), Color(0xFF02060C)))
     MaterialTheme(colorScheme = darkColorScheme(primary = Cyan, background = Color(0xFF02060C))) {
@@ -277,7 +298,7 @@ private fun JarvisHome(
             Text(status, color = Cyan, fontSize = 11.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusCard("VOZ", "Británica*", Modifier.weight(1f))
+                StatusCard("VOZ", if (friday) "FRIDAY" else "JARVIS", Modifier.weight(1f))
                 StatusCard("MODO", if (listening) "Escuchando" else "En espera", Modifier.weight(1f))
                 StatusCard("IA", "Gemini", Modifier.weight(1f))
             }
@@ -291,6 +312,18 @@ private fun JarvisHome(
                             }
                         }
                     }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    friday = !friday
+                    onSpeak(if (friday) "FRIDAY activada. ¿En qué puedo ayudarle?" else "JARVIS activado. A su servicio.")
+                }, modifier = Modifier.weight(1f), border = androidx.compose.foundation.BorderStroke(1.dp, Cyan)) {
+                    Text(if (friday) "MODO FRIDAY" else "MODO JARVIS", color = Cyan, fontSize = 11.sp)
+                }
+                OutlinedButton(onClick = onVoiceSettings, modifier = Modifier.weight(1f), border = androidx.compose.foundation.BorderStroke(1.dp, Cyan)) {
+                    Text("AJUSTAR VOZ", color = Cyan, fontSize = 11.sp)
                 }
             }
             Spacer(Modifier.height(12.dp))
