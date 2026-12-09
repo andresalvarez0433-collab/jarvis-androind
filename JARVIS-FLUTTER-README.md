@@ -1,0 +1,28 @@
+# JARVIS Flutter + LiveKit (Android)
+
+This branch isolates the new Flutter/LiveKit Android client from the earlier Kotlin prototype.
+
+## Source used
+
+The mobile client is built from the upstream Flutter starter in [ruxakK/jarvis-voice-butler](https://github.com/ruxakK/jarvis-voice-butler/tree/main/agent-starter-flutter). It supports real-time voice, text, and camera/video tracks when connected to a compatible LiveKit agent.
+
+The matching Python agent and browser automation are in [the upstream project](https://github.com/ruxakK/jarvis-voice-butler). The Android APK alone is only the client; the Python agent must also be deployed and connected to the same LiveKit project.
+
+## Build APK
+
+1. In this repository, open **Settings → Secrets and variables → Actions**.
+2. Add a repository secret named `LIVEKIT_SANDBOX_ID` with the LiveKit sandbox ID.
+3. Open **Actions → Build JARVIS Android APK → Run workflow** (or push this workflow file to the branch).
+4. Download the `JARVIS-LiveKit-Android` artifact from the completed run.
+
+The sandbox ID is a client identifier, not an API key or API secret. Never put LiveKit API secrets or Google API keys in the Android app or commit them to Git.
+
+## Backend requirements
+
+The upstream Python agent requires server-side `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, and `GOOGLE_API_KEY`. Store these only as secrets in the backend host. The agent uses Gemini realtime and Playwright browser automation. The upstream default voice/persona is British English (Enceladus); changing the agent to Spanish changes the reference behavior.
+
+## Important limitations
+
+- This workflow builds the upstream Flutter client; it does not by itself deploy the Python agent.
+- A successful APK build does not prove that voice sessions work until the backend agent and LiveKit token/session configuration are active.
+- Always-on wake-word operation while the phone is locked is not provided by this starter and is subject to Android background microphone restrictions.
