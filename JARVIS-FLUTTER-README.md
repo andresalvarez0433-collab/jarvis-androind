@@ -29,3 +29,19 @@ The upstream Python agent requires server-side `LIVEKIT_URL`, `LIVEKIT_API_KEY`,
 
 
 Build environment note: CI pins Java 17 to match the Android Gradle wrapper used by the upstream Flutter starter.
+
+
+## Connect the custom Python agent
+
+The Android build sets `LIVEKIT_AGENT_NAME=my-agent` so the client requests this agent rather than the public LiveKit demo agent.
+
+To deploy the matching Python agent, configure these repository Actions secrets (never commit them or paste them into chat):
+
+- `LIVEKIT_URL`
+- `LIVEKIT_API_KEY`
+- `LIVEKIT_API_SECRET`
+- `GOOGLE_API_KEY`
+
+The first three come from the same LiveKit Cloud project that owns the sandbox ID. The Google key is used server-side by Gemini. Then deploy the upstream `jarvis_new` Python agent to LiveKit Cloud using its production deployment guide. The Android app cannot supply or replace these backend credentials.
+
+Security: a Google API key was previously pasted into a chat command. Revoke that exposed key and create a replacement before deploying.
